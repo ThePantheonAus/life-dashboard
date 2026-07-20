@@ -1,0 +1,2012 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
+<title>Life Dashboard</title>
+<style>
+  /* Design tokens shared with bistrovalery/tools/sales-dashboard.html */
+  .dash-root {
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page:           #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --grid:           #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #2a78d6;
+    --series-2:       #008300;
+    --good:           #0ca30c;
+    --good-text:      #006300;
+    --critical:       #d03b3b;
+    --warning:        #fab219;
+    --pill-bg:        #f2f1ec;
+    --pill-active-bg: #0b0b0b;
+    --pill-active-fg: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .dash-root {
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page:           #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --grid:           #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --series-2:       #008300;
+      --good:           #0ca30c;
+      --good-text:      #0ca30c;
+      --critical:       #e66767;
+      --warning:        #fab219;
+      --pill-bg:        #242423;
+      --pill-active-bg: #ffffff;
+      --pill-active-fg: #0b0b0b;
+    }
+  }
+  :root[data-theme="dark"] .dash-root {
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --page:           #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid:           #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+    --series-1:       #3987e5;
+    --series-2:       #008300;
+    --good:           #0ca30c;
+    --good-text:      #0ca30c;
+    --critical:       #e66767;
+    --warning:        #fab219;
+    --pill-bg:        #242423;
+    --pill-active-bg: #ffffff;
+    --pill-active-fg: #0b0b0b;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+  }
+  .dash-root { min-height: 100vh; background: var(--page); color: var(--text-primary); }
+
+  button, select, input, textarea { font-family: inherit; color: var(--text-primary); }
+  a { color: var(--series-1); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .layout { display: flex; max-width: 1160px; margin: 0 auto; min-height: 100vh; }
+
+  /* Sidebar */
+  #sidebar {
+    width: 208px; flex-shrink: 0;
+    padding: 20px 14px;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 2px;
+    position: sticky; top: 0; height: 100vh;
+  }
+  #sidebar .brand { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; margin: 0 8px 14px; }
+  #sidebar .brand .sub { display: block; font-size: 11px; font-weight: 400; color: var(--text-muted); margin-top: 2px; }
+  .nav-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; text-align: left;
+    font-size: 13.5px; padding: 8px 10px; border-radius: 8px;
+    border: none; background: none; color: var(--text-secondary); cursor: pointer;
+  }
+  .nav-btn:hover { background: var(--pill-bg); }
+  .nav-btn.active { background: var(--pill-active-bg); color: var(--pill-active-fg); }
+  .nav-btn .count { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .nav-btn.active .count { color: var(--pill-active-fg); opacity: 0.7; }
+  #sidebar .foot { margin-top: auto; padding: 10px 8px 0; font-size: 11.5px; color: var(--text-muted); display: flex; flex-direction: column; gap: 6px; }
+  #sidebar .foot button { background: none; border: none; padding: 0; text-align: left; font-size: 11.5px; color: var(--text-muted); cursor: pointer; }
+  #sidebar .foot button:hover { color: var(--text-secondary); text-decoration: underline; }
+
+  /* Main column */
+  #main { flex: 1; min-width: 0; padding: 16px 22px 60px; }
+  #topbar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 4px 0 12px; margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--page); z-index: 20;
+  }
+  #topbar h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; flex: 1; }
+  .sync-stamp { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .status-dot.live { background: var(--good); }
+  .status-dot.cache { background: var(--warning); }
+  .status-dot.error { background: var(--critical); }
+  .btn {
+    font-size: 12.5px; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-1);
+    color: var(--text-secondary); cursor: pointer;
+  }
+  .btn:hover { color: var(--text-primary); }
+  .btn.primary { background: var(--pill-active-bg); color: var(--pill-active-fg); border-color: transparent; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--baseline); border-top-color: var(--text-primary); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #banner { max-width: 1160px; margin: 0 auto; }
+  .banner-inner {
+    margin: 10px 22px 0; padding: 9px 14px; border-radius: 10px;
+    font-size: 12.5px; border: 1px solid var(--border); background: var(--surface-1);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .banner-inner.warn { border-color: var(--warning); }
+  .banner-inner.error { border-color: var(--critical); }
+
+  /* Cards and layout primitives */
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+  }
+  .card h2 { font-size: 13px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 600; }
+  .card h3 { font-size: 14px; margin: 0 0 6px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .muted { color: var(--text-muted); }
+  .secondary { color: var(--text-secondary); }
+  .small { font-size: 12px; }
+  .empty { color: var(--text-muted); font-size: 12.5px; padding: 6px 0; }
+
+  /* Pills and status */
+  .pill {
+    display: inline-block; font-size: 10.5px; padding: 2px 8px; border-radius: 999px;
+    background: var(--pill-bg); color: var(--text-secondary);
+    text-transform: lowercase; letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .pill.status-open, .pill.status-screening, .pill.status-contacted { border: 1px solid var(--series-1); }
+  .pill.status-decided, .pill.status-won, .pill.status-pursuing { border: 1px solid var(--good); }
+  .pill.status-reviewed, .pill.status-passed, .pill.status-lost { border: 1px solid var(--baseline); }
+  .pill.status-unknown, .pill.status-unclassified { border: 1px solid var(--warning); }
+  .flag { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; font-size: 13px; }
+  .flag .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; align-self: center; }
+  .flag.critical .dot { background: var(--critical); }
+  .flag.warning .dot { background: var(--warning); }
+  .flag.info .dot { background: var(--series-1); }
+  .flag .lvl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; width: 62px; flex-shrink: 0; }
+  .flag.critical .lvl { color: var(--critical); }
+  .flag.warning .lvl { color: var(--text-secondary); }
+  .flag.info .lvl { color: var(--text-muted); }
+
+  /* Stat tiles */
+  .tiles { display: flex; gap: 10px; flex-wrap: wrap; }
+  .tile { background: var(--pill-bg); border-radius: 10px; padding: 10px 14px; min-width: 96px; }
+  .tile .num { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .tile .lbl { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Task rows */
+  .task-row { display: flex; align-items: flex-start; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--grid); font-size: 13.5px; }
+  .task-row:last-child { border-bottom: none; }
+  .task-row input[type="checkbox"] { margin-top: 3px; accent-color: var(--good); width: 15px; height: 15px; flex-shrink: 0; cursor: pointer; }
+  .task-row .body { flex: 1; min-width: 0; }
+  .task-row .title { font-weight: 600; }
+  .task-row .ctx { color: var(--text-secondary); font-size: 12.5px; }
+  .task-row .subs { margin: 3px 0 0; padding-left: 16px; color: var(--text-muted); font-size: 12px; }
+  .task-row.done .title, .task-row.done .ctx { text-decoration: line-through; color: var(--text-muted); }
+  .task-row select.move { font-size: 11px; border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px; padding: 2px 4px; color: var(--text-muted); max-width: 92px; }
+  .add-task-btn { background: none; border: 1px dashed var(--baseline); border-radius: 8px; width: 100%; padding: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; margin-top: 8px; }
+  .add-task-btn:hover { color: var(--text-secondary); }
+  .add-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .add-form input, .add-form select { font-size: 13px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); }
+  .add-form .row { display: flex; gap: 6px; }
+  .add-form .row > * { flex: 1; }
+
+  /* Tabs */
+  .tab-bar { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tab-bar button {
+    font-size: 12.5px; padding: 6px 13px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); cursor: pointer;
+  }
+  .tab-bar button.active { background: var(--pill-active-bg); color: var(--pill-active-fg); border-color: transparent; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 600; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--baseline); }
+  td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--grid); vertical-align: top; font-variant-numeric: tabular-nums; }
+  tr.example td { color: var(--text-muted); }
+  td select { font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px; padding: 3px 5px; }
+
+  /* Pipeline board */
+  .board { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+  .board .col { min-width: 170px; flex: 1; }
+  .board .col h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin: 0 0 8px; font-weight: 600; }
+  .board .tcard { background: var(--pill-bg); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; font-size: 12.5px; }
+  .board .tcard .name { font-weight: 600; font-size: 13px; }
+
+  /* Files view */
+  .files-layout { display: flex; gap: 18px; align-items: flex-start; }
+  #file-tree { width: 250px; flex-shrink: 0; font-size: 13px; position: sticky; top: 64px; max-height: calc(100vh - 90px); overflow-y: auto; }
+  #file-tree .dir > .dir-name { font-weight: 600; cursor: pointer; padding: 3px 6px; border-radius: 6px; display: block; }
+  #file-tree .dir > .dir-name:hover { background: var(--pill-bg); }
+  #file-tree .dir.deemph > .dir-name { color: var(--text-muted); font-weight: 400; }
+  #file-tree .children { padding-left: 14px; }
+  #file-tree .dir.collapsed > .children { display: none; }
+  #file-tree .file-link { display: block; padding: 2.5px 6px; border-radius: 6px; color: var(--text-secondary); cursor: pointer; background: none; border: none; text-align: left; width: 100%; font-size: 12.5px; }
+  #file-tree .file-link:hover { background: var(--pill-bg); }
+  #file-tree .file-link.active { background: var(--pill-active-bg); color: var(--pill-active-fg); }
+  #file-tree .file-desc { display: block; font-size: 10.5px; color: var(--text-muted); }
+  #reader { flex: 1; min-width: 0; }
+  .reader-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .reader-head .crumb { font-size: 12px; color: var(--text-muted); font-family: ui-monospace, monospace; flex: 1; word-break: break-all; }
+  .reader-meta { font-size: 11.5px; color: var(--text-muted); margin-bottom: 12px; }
+
+  /* Rendered markdown */
+  .md { line-height: 1.55; font-size: 14px; }
+  .md h1 { font-size: 20px; margin: 4px 0 12px; letter-spacing: -0.01em; }
+  .md h2 { font-size: 16px; margin: 20px 0 8px; }
+  .md h3 { font-size: 14px; margin: 16px 0 6px; }
+  .md h4 { font-size: 13px; margin: 14px 0 6px; }
+  .md p { margin: 8px 0; }
+  .md ul, .md ol { margin: 6px 0; padding-left: 22px; }
+  .md li { margin: 3px 0; }
+  .md code { background: var(--pill-bg); border-radius: 4px; padding: 1px 5px; font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .md pre { background: var(--pill-bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+  .md pre code { background: none; padding: 0; font-size: 12px; }
+  .md blockquote { border-left: 3px solid var(--baseline); margin: 8px 0; padding: 2px 12px; color: var(--text-secondary); }
+  .md hr { border: none; border-top: 1px solid var(--grid); margin: 16px 0; }
+  .md .md-check { display: flex; align-items: flex-start; gap: 7px; cursor: pointer; }
+  .md .md-check input { margin-top: 3px; accent-color: var(--good); flex-shrink: 0; }
+  .md li:has(> .md-check) { list-style: none; margin-left: -18px; }
+
+  pre.raw { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-size: 12px; line-height: 1.5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* Setup screen */
+  .setup-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .setup-card { max-width: 480px; width: 100%; background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 26px 28px; }
+  .setup-card h1 { font-size: 19px; margin: 0 0 4px; }
+  .setup-card ol { padding-left: 20px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+  .setup-card input { width: 100%; font-size: 13px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); margin: 10px 0; }
+  .setup-err { color: var(--critical); font-size: 12.5px; min-height: 18px; }
+
+  /* Toasts */
+  #toasts { position: fixed; bottom: 18px; right: 18px; z-index: 100; display: flex; flex-direction: column; gap: 8px; max-width: 340px; }
+  .toast { background: var(--surface-1); border: 1px solid var(--border); border-left: 3px solid var(--baseline); border-radius: 10px; padding: 10px 14px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
+  .toast.good { border-left-color: var(--good); }
+  .toast.error { border-left-color: var(--critical); }
+  .toast.info { border-left-color: var(--series-1); }
+
+  .footnote { font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--grid); margin-top: 26px; padding-top: 12px; line-height: 1.5; }
+
+  @media (max-width: 720px) {
+    .layout { flex-direction: column; }
+    #sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 14px; border-right: none; border-bottom: 1px solid var(--border); }
+    #sidebar .brand { margin: 0 10px 0 0; }
+    #sidebar .brand .sub { display: none; }
+    .nav-btn { width: auto; padding: 6px 11px; border-radius: 999px; background: var(--pill-bg); font-size: 12.5px; }
+    .nav-btn .count { display: none; }
+    #sidebar .foot { display: none; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .files-layout { flex-direction: column; }
+    #file-tree { width: 100%; position: static; max-height: 240px; }
+    #main { padding: 12px 14px 50px; }
+  }
+</style>
+</head>
+<body>
+<div class="dash-root" id="root"></div>
+<div id="toasts"></div>
+
+<script id="core">
+/* Core: pure parsing, rendering, and mutation functions. No DOM access.
+   Extracted and run under node by the parser test harness. */
+const Core = (() => {
+  'use strict';
+
+  const DOMAINS = ['business', 'bistrovalery', 'pantheon', 'personal'];
+  const DECISION_STATUSES = ['open', 'decided', 'reviewed'];
+  const TARGET_STATUSES = ['screening', 'evaluating', 'diligence', 'pursuing', 'passed'];
+  const CSV_STAGE_ORDER = ['contacted', 'call_booked', 'proposal_sent', 'won', 'lost'];
+
+  class LocateError extends Error {}
+
+  const splitLines = text => text.split('\n');
+
+  function normalisePlaceholder(v) {
+    if (v == null) return null;
+    const t = String(v).trim();
+    if (!t || /^\[.*\]$/.test(t)) return null;
+    return t;
+  }
+
+  function boldKeys(text) {
+    const out = {};
+    for (const line of splitLines(text)) {
+      const m = line.match(/^\*\*([^*]+):\*\*\s*(.*)$/);
+      if (m) {
+        const k = m[1].trim().toLowerCase();
+        if (!(k in out)) out[k] = m[2].trim();
+      }
+    }
+    return out;
+  }
+
+  function parseDateLenient(v) {
+    if (!v) return { iso: null, display: '' };
+    const t = String(v).trim();
+    const m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return { iso: m[0], display: m[0] };
+    return { iso: null, display: t };
+  }
+
+  function daysBetween(isoA, isoB) {
+    const a = new Date(isoA + 'T00:00:00Z'), b = new Date(isoB + 'T00:00:00Z');
+    return Math.round((b - a) / 86400000);
+  }
+
+  function getSection(text, headingRe) {
+    const lines = splitLines(text);
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/^(#{2,6})\s+(.*)$/);
+      if (m && headingRe.test(m[2].trim())) {
+        const level = m[1].length;
+        const body = [];
+        for (let j = i + 1; j < lines.length; j++) {
+          const h = lines[j].match(/^(#{1,6})\s/);
+          if (h && h[1].length <= level) break;
+          body.push(lines[j]);
+        }
+        return { heading: m[2].trim(), body };
+      }
+    }
+    return null;
+  }
+
+  function firstParagraph(lines) {
+    const para = [];
+    for (const line of lines) {
+      if (!line.trim()) { if (para.length) break; continue; }
+      if (/^#{1,6}\s/.test(line)) break;
+      para.push(line.trim());
+    }
+    return para.join(' ');
+  }
+
+  /* ---- TASKS.md ---- */
+
+  function parseTasks(text) {
+    const buckets = [];
+    const counts = {};
+    let bucket = null, task = null;
+    for (const raw of splitLines(text)) {
+      const h = raw.match(/^##\s+(.*)$/);
+      if (h) { bucket = { name: h[1].trim(), tasks: [] }; buckets.push(bucket); task = null; continue; }
+      if (!bucket) continue;
+      const t = raw.match(/^- \[( |x)\] (.*)$/);
+      if (t) {
+        const firstLineText = raw.trimEnd();
+        const occ = counts[firstLineText] || 0;
+        counts[firstLineText] = occ + 1;
+        task = {
+          bucket: bucket.name, checked: t[1] === 'x',
+          firstLineText, occurrenceIndex: occ,
+          block: [raw], subBullets: [], bodyText: t[2].trim(),
+        };
+        bucket.tasks.push(task);
+        continue;
+      }
+      if (task && /^\s+\S/.test(raw)) {
+        task.block.push(raw);
+        const sb = raw.match(/^\s+-\s+(.*)$/);
+        if (sb) task.subBullets.push(sb[1].trim());
+        else task.bodyText += ' ' + raw.trim();
+        continue;
+      }
+      task = null;
+    }
+    for (const b of buckets) for (const t of b.tasks) decorateTask(t);
+    return buckets;
+  }
+
+  function decorateTask(t) {
+    const m = t.bodyText.match(/^\*\*(.+?)\*\*\s*(.*)$/);
+    let rest = t.bodyText;
+    if (m) { t.title = m[1].trim(); rest = m[2]; }
+    else t.title = t.bodyText.slice(0, 80);
+    let domain = null;
+    const dm = rest.match(/^-\s*([a-z]+)\b,?\s*(.*)$/);
+    if (dm && DOMAINS.includes(dm[1])) { domain = dm[1]; t.context = dm[2].trim(); }
+    else t.context = rest.replace(/^-\s*/, '').trim();
+    if (!domain) {
+      const pm = t.block.join('\n').match(/\b(business|bistrovalery|pantheon|personal)\//);
+      if (pm) domain = pm[1];
+    }
+    t.domain = domain || 'general';
+  }
+
+  function composeTaskLine(title, domain, context) {
+    let line = '- [ ] **' + title.trim() + '**';
+    const bits = [];
+    if (domain && domain !== 'general') bits.push(domain);
+    if (context && context.trim()) bits.push(context.trim());
+    if (bits.length) line += ' - ' + bits.join(', ');
+    return line;
+  }
+
+  /* ---- Embedded checkboxes ---- */
+
+  function isEmbeddedSource(path) {
+    if (!path.toLowerCase().endsWith('.md')) return false;
+    if (path === 'TASKS.md') return false;
+    if (/^(memory|\.claude|dashboard)\//.test(path)) return false;
+    if (path.split('/').includes('templates')) return false;
+    const base = path.split('/').pop().toLowerCase();
+    if (base.startsWith('_') || base.includes('template')) return false;
+    return true;
+  }
+
+  function parseEmbedded(text, path) {
+    const items = [];
+    const counts = {};
+    let heading = null;
+    for (const raw of splitLines(text)) {
+      const h = raw.match(/^#{1,6}\s+(.*)$/);
+      if (h) { heading = h[1].trim(); continue; }
+      const m = raw.match(/^(\s*)- \[( |x)\] (.*)$/);
+      if (!m) continue;
+      const firstLineText = raw.trimEnd();
+      const occ = counts[firstLineText] || 0;
+      counts[firstLineText] = occ + 1;
+      items.push({
+        path, heading,
+        indent: m[1].length, checked: m[2] === 'x', text: m[3].trim(),
+        firstLineText, occurrenceIndex: occ,
+        domain: path.includes('/') ? path.split('/')[0] : 'workspace',
+      });
+    }
+    return items;
+  }
+
+  /* ---- Decisions ---- */
+
+  function parseDecision(text, path, todayIso) {
+    const h1 = splitLines(text).find(l => l.startsWith('# '));
+    const title = h1 ? h1.slice(2).trim() : path;
+    const keys = boldKeys(text);
+    const statusRaw = (normalisePlaceholder(keys['status']) || '').toLowerCase();
+    const status = DECISION_STATUSES.includes(statusRaw) ? statusRaw : 'unknown';
+    const date = parseDateLenient(normalisePlaceholder(keys['date']));
+    const reviewBy = parseDateLenient(normalisePlaceholder(keys['review by']));
+    const daysOpen = date.iso ? daysBetween(date.iso, todayIso) : null;
+    const overdue = !!(reviewBy.iso && reviewBy.iso < todayIso && status !== 'reviewed');
+    const sec = getSection(text, /^The decision$/i);
+    return {
+      path, title, status,
+      domain: normalisePlaceholder(keys['domain']) || '',
+      date, reviewBy, daysOpen, overdue,
+      summary: sec ? firstParagraph(sec.body) : '',
+    };
+  }
+
+  /* ---- Acquisition pipeline targets ---- */
+
+  function parseTarget(text, path) {
+    const h1 = splitLines(text).find(l => l.startsWith('# '));
+    const title = h1 ? h1.slice(2).trim() : path;
+    const keys = boldKeys(text);
+    const statusRaw = (normalisePlaceholder(keys['status']) || '').toLowerCase();
+    const word = (statusRaw.match(/[a-z]+/) || [''])[0];
+    /* a value like "screening / evaluating / ..." is an unedited placeholder list */
+    const status = (!statusRaw.includes('/') && TARGET_STATUSES.includes(word)) ? word : 'unclassified';
+    const next = getSection(text, /^Next step$/i);
+    return {
+      path, title, status,
+      dateAdded: normalisePlaceholder(keys['date added']) || '',
+      source: normalisePlaceholder(keys['source']) || '',
+      nextStep: next ? firstParagraph(next.body) : '',
+    };
+  }
+
+  /* ---- CSV ---- */
+
+  function parseCsv(text) {
+    const rows = [];
+    let row = [], field = '', inQ = false, sawAny = false;
+    const pushField = () => { row.push(field); field = ''; };
+    const pushRow = () => {
+      if (row.length > 1 || row[0].trim() !== '') rows.push(row);
+      row = [];
+    };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQ) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else inQ = false;
+        } else field += c;
+      } else if (c === '"') { inQ = true; sawAny = true; }
+      else if (c === ',') pushField();
+      else if (c === '\n') { pushField(); pushRow(); }
+      else if (c === '\r') { /* ignore */ }
+      else { field += c; sawAny = true; }
+    }
+    if (field !== '' || row.length) { pushField(); pushRow(); }
+    if (!rows.length || !sawAny) return { header: [], records: [] };
+    const header = rows[0].map(h => h.trim());
+    const records = rows.slice(1).map((r, idx) => {
+      const o = { __row: idx };
+      header.forEach((h, j) => { o[h] = r[j] != null ? r[j] : ''; });
+      return o;
+    });
+    return { header, records };
+  }
+
+  function serialiseCsv(header, records) {
+    const esc = v => {
+      v = String(v == null ? '' : v);
+      return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    };
+    const lines = [header.map(esc).join(',')];
+    for (const r of records) lines.push(header.map(h => esc(r[h])).join(','));
+    return lines.join('\n') + '\n';
+  }
+
+  function parsePipelineCsv(text) {
+    const { header, records } = parseCsv(text);
+    const rows = records.map(r => ({
+      ...r,
+      valueNum: isFinite(parseFloat(r.value)) ? parseFloat(r.value) : 0,
+      isExample: /^example\b/i.test((r.name || '').trim()),
+    }));
+    const stages = [...CSV_STAGE_ORDER];
+    for (const r of rows) if (r.stage && !stages.includes(r.stage)) stages.push(r.stage);
+    return { header, rows, stages: stages.filter(s => rows.some(r => r.stage === s) || CSV_STAGE_ORDER.includes(s)) };
+  }
+
+  /* ---- Domain docs and pantheon status ---- */
+
+  function parseDomainDoc(text) {
+    const lines = splitLines(text);
+    const h1 = lines.findIndex(l => l.startsWith('# '));
+    const intro = firstParagraph(lines.slice(h1 + 1));
+    const files = [];
+    const sec = getSection(text, /^Files$/i);
+    if (sec) {
+      for (const line of sec.body) {
+        const m = line.match(/^-\s+`([^`]+)`\s*(.*)$/);
+        if (m) files.push({ relPath: m[1], description: m[2].trim() });
+      }
+    }
+    return { intro, files };
+  }
+
+  function parsePantheonStatus(text) {
+    const out = { digestDate: null, statusText: '', blockers: [] };
+    const status = getSection(text, /^Status\b/i);
+    if (status) {
+      const dm = status.heading.match(/\(digested\s+([^)]+)\)/i);
+      if (dm) out.digestDate = dm[1].trim();
+      out.statusText = firstParagraph(status.body);
+    }
+    const blockers = getSection(text, /^Blockers\b/i);
+    if (blockers) {
+      let item = null;
+      for (const line of blockers.body) {
+        const m = line.match(/^\d+\.\s+(.*)$/);
+        if (m) {
+          item = { text: m[1].trim() };
+          const b = m[1].match(/^\*\*(.+?)\*\*/);
+          item.lead = b ? b[1].trim() : m[1].trim().slice(0, 60);
+          out.blockers.push(item);
+        } else if (item && /^\s+\S/.test(line)) {
+          item.text += ' ' + line.trim();
+        }
+      }
+    }
+    return out;
+  }
+
+  /* ---- Markdown renderer ---- */
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function slugify(s) {
+    return s.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
+  }
+
+  function resolveRepoPath(fromPath, href) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return null;
+    const target = href.split('#')[0];
+    if (!target) return null;
+    let parts;
+    if (target.startsWith('/')) parts = target.slice(1).split('/');
+    else {
+      const dir = fromPath && fromPath.includes('/') ? fromPath.split('/').slice(0, -1) : [];
+      parts = dir.concat(target.split('/'));
+    }
+    const out = [];
+    for (const p of parts) {
+      if (p === '' || p === '.') continue;
+      if (p === '..') { if (!out.length) return null; out.pop(); }
+      else out.push(p);
+    }
+    return out.join('/');
+  }
+
+  function renderMarkdown(text, ctx) {
+    ctx = ctx || {};
+    const known = ctx.knownPaths || new Set();
+    const checkCounts = {};
+
+    function makeLink(label, href) {
+      if (/^https?:\/\//i.test(href)) {
+        return '<a href="' + href + '" target="_blank" rel="noopener">' + label + '</a>';
+      }
+      if (href.startsWith('#')) return '<a href="#md-' + slugify(href.slice(1)) + '">' + label + '</a>';
+      const resolved = resolveRepoPath(ctx.path || '', href);
+      if (resolved && (resolved.toLowerCase().endsWith('.md') || known.has(resolved) ||
+          [...known].some(p => p.startsWith(resolved + '/')))) {
+        return '<a href="#" class="internal-link" data-path="' + escapeHtml(resolved) + '">' + label + '</a>';
+      }
+      return label;
+    }
+
+    function isKnownDir(p) {
+      const d = p.replace(/\/+$/, '');
+      if (!d) return false;
+      for (const k of known) if (k.startsWith(d + '/')) return true;
+      return false;
+    }
+
+    function resolveCandidate(p) {
+      if (p.startsWith('..')) {
+        const rel = resolveRepoPath(ctx.path || '', p);
+        return rel && (known.has(rel) || isKnownDir(rel)) ? rel : null;
+      }
+      const clean = p.replace(/\/+$/, '');
+      if (known.has(clean) || isKnownDir(clean)) return clean;
+      const rel = resolveRepoPath(ctx.path || '', clean);
+      if (rel && rel !== clean && (known.has(rel) || isKnownDir(rel))) return rel;
+      return null;
+    }
+
+    function pathAutolink(cand) {
+      /* try the candidate, shedding trailing punctuation until it resolves */
+      let p = cand;
+      for (let tries = 0; tries < 3; tries++) {
+        const resolved = resolveCandidate(p);
+        if (resolved) {
+          return '<a href="#" class="internal-link" data-path="' + escapeHtml(resolved.replace(/\/+$/, '')) + '">' +
+            escapeHtml(p) + '</a>' + escapeHtml(cand.slice(p.length));
+        }
+        if (/[.,;:]$/.test(p)) p = p.slice(0, -1);
+        else break;
+      }
+      return null;
+    }
+
+    function emphasise(s) {
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>');
+      return s;
+    }
+
+    const BARE_PATH_RE = /(^|[\s("'])((?:\.\.\/)+[\w.\/-]+|(?:business|bistrovalery|pantheon|personal|decisions|memory|dashboard|\.claude)\/[\w.\/-]*|TASKS\.md|SETUP\.md)/g;
+
+    function inline(src) {
+      const stash = [];
+      const keep = html => '\x00' + (stash.push(html) - 1) + '\x00';
+      const parts = src.split(/(`[^`\n]*`)/);
+      let s = parts.map(part => {
+        if (part.length > 1 && part.startsWith('`') && part.endsWith('`')) {
+          const body = part.slice(1, -1);
+          const linked = pathAutolink(body, escapeHtml(body));
+          return keep('<code>' + (linked || escapeHtml(body)) + '</code>');
+        }
+        let x = escapeHtml(part);
+        x = x.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, href) => keep(makeLink(emphasise(label), href)));
+        x = x.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (m, pre, url) =>
+          pre + keep('<a href="' + url + '" target="_blank" rel="noopener">' + url + '</a>'));
+        x = x.replace(BARE_PATH_RE, (m, pre, cand) => {
+          const linked = pathAutolink(cand, cand);
+          return linked ? pre + keep(linked) : m;
+        });
+        return x;
+      }).join('');
+      s = emphasise(s);
+      return s.replace(/\x00(\d+)\x00/g, (m, n) => stash[Number(n)]);
+    }
+
+    const lines = splitLines(text);
+    const out = [];
+    let i = 0;
+    let para = [];
+    const flushPara = () => {
+      if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; }
+    };
+
+    function splitTableRow(line) {
+      let t = line.trim();
+      if (t.startsWith('|')) t = t.slice(1);
+      if (t.endsWith('|')) t = t.slice(0, -1);
+      return t.split('|').map(c => c.trim());
+    }
+
+    function renderListBlock() {
+      const items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
+        if (m) {
+          items.push({ indent: m[1].length, ordered: /^\d/.test(m[2]), text: m[3], raw: lines[i] });
+          i++;
+        } else if (items.length && /^\s+\S/.test(lines[i]) && !/^\s*#{1,6}\s/.test(lines[i])) {
+          items[items.length - 1].text += ' ' + lines[i].trim();
+          i++;
+        } else break;
+      }
+      let pos = 0;
+      function renderItem(it) {
+        const cb = it.text.match(/^\[( |x)\]\s+([\s\S]*)$/);
+        if (cb) {
+          const firstLineText = it.raw.trimEnd();
+          const occ = checkCounts[firstLineText] || 0;
+          checkCounts[firstLineText] = occ + 1;
+          const checked = cb[1] === 'x';
+          return '<label class="md-check"><input type="checkbox" data-md-check' +
+            ' data-path="' + escapeHtml(ctx.path || '') + '"' +
+            ' data-first="' + escapeHtml(firstLineText) + '"' +
+            ' data-occ="' + occ + '"' +
+            (checked ? ' checked' : '') +
+            (ctx.liveCheckboxes ? '' : ' disabled') +
+            '> <span>' + inline(cb[2]) + '</span></label>';
+        }
+        return inline(it.text);
+      }
+      function build() {
+        const base = items[pos].indent;
+        const tag = items[pos].ordered ? 'ol' : 'ul';
+        let html = '<' + tag + '>';
+        while (pos < items.length && items[pos].indent >= base) {
+          if (items[pos].indent > base) {
+            if (html.endsWith('</li>')) html = html.slice(0, -5) + build() + '</li>';
+            else html += '<li>' + build() + '</li>';
+          } else {
+            html += '<li>' + renderItem(items[pos]) + '</li>';
+            pos++;
+          }
+        }
+        return html + '</' + tag + '>';
+      }
+      const chunksOut = [];
+      while (pos < items.length) chunksOut.push(build());
+      return chunksOut.join('');
+    }
+
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^```/.test(line)) {
+        flushPara();
+        const buf = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+        i++;
+        out.push('<pre><code>' + escapeHtml(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+      const h = line.match(/^(#{1,6})\s+(.*)$/);
+      if (h) {
+        flushPara();
+        const lvl = Math.min(h[1].length, 4);
+        out.push('<h' + lvl + ' id="md-' + slugify(h[2]) + '">' + inline(h[2]) + '</h' + lvl + '>');
+        i++;
+        continue;
+      }
+      if (/^(-{3,}|\*{3,})\s*$/.test(line)) { flushPara(); out.push('<hr>'); i++; continue; }
+      if (/^>\s?/.test(line)) {
+        flushPara();
+        const buf = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) buf.push(lines[i++].replace(/^>\s?/, ''));
+        out.push('<blockquote>' + renderMarkdown(buf.join('\n'), ctx) + '</blockquote>');
+        continue;
+      }
+      if (line.trim().startsWith('|') && i + 1 < lines.length &&
+          /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+        flushPara();
+        const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|')) { rows.push(splitTableRow(lines[i])); i++; }
+        let html = '<div class="table-wrap"><table><thead><tr>' +
+          rows[0].map(c => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>';
+        for (let r = 2; r < rows.length; r++) {
+          html += '<tr>' + rows[r].map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>';
+        }
+        out.push(html + '</tbody></table></div>');
+        continue;
+      }
+      if (/^(\s*)([-*]|\d+\.)\s+/.test(line)) { flushPara(); out.push(renderListBlock()); continue; }
+      if (!line.trim()) { flushPara(); i++; continue; }
+      para.push(line.trim());
+      i++;
+    }
+    flushPara();
+    return out.join('\n');
+  }
+
+  /* ---- Mutators (text in, text out; throw LocateError when the anchor moved) ---- */
+
+  function locateLine(lines, firstLineText, occ) {
+    const t = String(firstLineText).trimEnd();
+    let n = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i].trimEnd() === t) {
+        if (n === occ) return i;
+        n++;
+      }
+    }
+    throw new LocateError('Line not found: ' + t.slice(0, 60));
+  }
+
+  function flipCheckbox(text, firstLineText, occ, toChecked) {
+    const lines = splitLines(text);
+    const i = locateLine(lines, firstLineText, occ);
+    const re = /^(\s*(?:[-*]|\d+\.)\s+)\[( |x)\]/;
+    if (!re.test(lines[i])) throw new LocateError('Not a checkbox line');
+    lines[i] = lines[i].replace(re, '$1[' + (toChecked ? 'x' : ' ') + ']');
+    return lines.join('\n');
+  }
+
+  function findSectionLine(lines, sectionName) {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/^##\s+(.*)$/);
+      if (m && m[1].trim() === sectionName) return i;
+    }
+    throw new LocateError('Section not found: ' + sectionName);
+  }
+
+  /* Insert directly after the heading, or after the blank gap when the
+     section already has tasks, so spacing stays as the file had it. */
+  function insertionPoint(lines, headingIdx) {
+    const ins = headingIdx + 1;
+    let j = ins;
+    while (j < lines.length && lines[j].trim() === '') j++;
+    if (j < lines.length && /^- /.test(lines[j])) return j;
+    return ins;
+  }
+
+  function addTask(text, sectionName, taskLine) {
+    const lines = splitLines(text);
+    const h = findSectionLine(lines, sectionName);
+    lines.splice(insertionPoint(lines, h), 0, taskLine);
+    return lines.join('\n');
+  }
+
+  function moveTask(text, firstLineText, occ, targetSection) {
+    const lines = splitLines(text);
+    const start = locateLine(lines, firstLineText, occ);
+    let end = start + 1;
+    while (end < lines.length && /^\s+\S/.test(lines[end])) end++;
+    const block = lines.splice(start, end - start);
+    if (start < lines.length && start > 0 && lines[start].trim() === '' && lines[start - 1].trim() === '') {
+      lines.splice(start, 1);
+    }
+    const h = findSectionLine(lines, targetSection);
+    lines.splice(insertionPoint(lines, h), 0, ...block);
+    return lines.join('\n');
+  }
+
+  function setBoldKey(text, key, value) {
+    const lines = splitLines(text);
+    const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('^\\*\\*' + esc + ':\\*\\*');
+    for (let i = 0; i < lines.length; i++) {
+      if (re.test(lines[i])) {
+        lines[i] = '**' + key + ':** ' + value;
+        return lines.join('\n');
+      }
+    }
+    throw new LocateError('Field not found: ' + key);
+  }
+
+  /* Returns null when no matching row exists, so the caller can skip the sync. */
+  function setIndexRowStatus(text, title, status) {
+    const lines = splitLines(text);
+    const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    const target = norm(title);
+    if (!target) return null;
+    let sawSeparator = false;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line.trim().startsWith('|')) { sawSeparator = false; continue; }
+      if (/^[\s|:-]+$/.test(line)) { sawSeparator = true; continue; }
+      if (!sawSeparator) continue;
+      const cells = line.split('|');
+      if (cells.length < 6) continue;
+      const cellNorm = norm(cells[2]);
+      if (cellNorm && (cellNorm.includes(target) || target.includes(cellNorm))) {
+        cells[4] = ' ' + status + ' ';
+        lines[i] = cells.join('|');
+        return lines.join('\n');
+      }
+    }
+    return null;
+  }
+
+  function setCsvField(text, rowIndex, expectName, field, value) {
+    const { header, records } = parseCsv(text);
+    const rec = records[rowIndex];
+    if (!rec || (rec.name || '') !== expectName) throw new LocateError('CSV row moved: ' + expectName);
+    if (!header.includes(field)) throw new LocateError('CSV column not found: ' + field);
+    rec[field] = value;
+    return serialiseCsv(header, records);
+  }
+
+  return {
+    DOMAINS, DECISION_STATUSES, TARGET_STATUSES, CSV_STAGE_ORDER, LocateError,
+    splitLines, normalisePlaceholder, boldKeys, parseDateLenient, daysBetween,
+    getSection, firstParagraph,
+    parseTasks, composeTaskLine, isEmbeddedSource, parseEmbedded,
+    parseDecision, parseTarget,
+    parseCsv, serialiseCsv, parsePipelineCsv,
+    parseDomainDoc, parsePantheonStatus,
+    escapeHtml, slugify, resolveRepoPath, renderMarkdown,
+    flipCheckbox, addTask, moveTask, setBoldKey, setIndexRowStatus, setCsvField,
+  };
+})();
+if (typeof window !== 'undefined') window.Core = Core;
+</script>
+
+<script>
+(() => {
+  'use strict';
+
+  const OWNER = 'thepantheonaus';
+  const REPO = 'claude-workspace';
+  const LS = { token: 'lifedash.v1.token', files: 'lifedash.v1.files', meta: 'lifedash.v1.meta', theme: 'lifedash.v1.theme' };
+  const MOCK = new URLSearchParams(location.search).has('mock');
+  const MOCK_CONFLICT = new URLSearchParams(location.search).has('conflict');
+
+  const state = {
+    token: null, branch: null,
+    files: {},            // path -> { sha, text }
+    treeEntries: [],      // blobs from the git tree
+    commits: [],
+    pathCommits: {},      // path -> commit info (lazy)
+    lastSync: null,
+    status: 'cache',      // live | cache | error
+    statusNote: '',
+    syncing: false,
+    view: 'overview',
+    tasksTab: 'tasksmd',
+    reader: { path: null, stack: [] },
+    treeCollapsed: {},
+    data: null,
+  };
+
+  /* ---------- utilities ---------- */
+
+  const $ = sel => document.querySelector(sel);
+  const esc = Core.escapeHtml;
+
+  function b64decode(s) {
+    const bin = atob(String(s).replace(/\s/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function b64encode(s) {
+    const bytes = new TextEncoder().encode(s);
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin);
+  }
+  function chunks(arr, n) {
+    const out = [];
+    for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+    return out;
+  }
+  function todayIso() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function relTime(iso) {
+    const s = (Date.now() - new Date(iso).getTime()) / 1000;
+    if (s < 90) return 'just now';
+    if (s < 5400) return Math.round(s / 60) + ' min ago';
+    if (s < 129600) return Math.round(s / 3600) + ' hr ago';
+    return Math.round(s / 86400) + ' days ago';
+  }
+  function commitTitle(lineText) {
+    let t = String(lineText).trim().replace(/^-\s*\[( |x)\]\s*/, '');
+    const bold = t.match(/\*\*(.+?)\*\*/);
+    if (bold) t = bold[1];
+    t = t.replace(/\*\*/g, '').replace(/`/g, '').trim();
+    if (t.length > 50) t = t.slice(0, 47) + '...';
+    return t;
+  }
+  function toast(msg, kind) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (kind || 'info');
+    el.textContent = msg;
+    $('#toasts').appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  }
+
+  /* ---------- GitHub API ---------- */
+
+  class ApiError extends Error {
+    constructor(status, message) { super(message); this.status = status; }
+  }
+  const encodePath = p => p.split('/').map(encodeURIComponent).join('/');
+
+  function realApi(token) {
+    const base = 'https://api.github.com/repos/' + OWNER + '/' + REPO;
+    async function call(path, opts) {
+      opts = opts || {};
+      let res;
+      try {
+        res = await fetch(base + path, {
+          ...opts,
+          headers: {
+            'Authorization': 'Bearer ' + token,
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+          },
+        });
+      } catch (e) {
+        throw new ApiError(0, 'Network unreachable');
+      }
+      if (!res.ok) {
+        let msg = res.statusText;
+        try { msg = (await res.json()).message || msg; } catch (e) { /* keep */ }
+        if (res.status === 403 && res.headers.get('x-ratelimit-remaining') === '0') {
+          const reset = new Date(Number(res.headers.get('x-ratelimit-reset')) * 1000);
+          msg = 'Rate limit reached, resets ' + reset.toLocaleTimeString();
+        }
+        throw new ApiError(res.status, msg);
+      }
+      return res.json();
+    }
+    return {
+      repo: () => call(''),
+      tree: branch => call('/git/trees/' + encodeURIComponent(branch) + '?recursive=1'),
+      contents: path => call('/contents/' + encodePath(path) + '?ref=' + encodeURIComponent(state.branch)),
+      put: (path, body) => call('/contents/' + encodePath(path), { method: 'PUT', body: JSON.stringify(body) }),
+      commits: qs => call('/commits?' + qs),
+    };
+  }
+
+  /* Mock API: serves the working copy over a local static server (run
+     `python3 -m http.server` from the repo root, open /dashboard/index.html?mock=1).
+     PUTs apply in memory and log to the console. */
+  const MOCK_PATHS = [
+    'CLAUDE.md', 'README.md', 'SETUP.md', 'TASKS.md',
+    'bistrovalery/CLAUDE.md', 'bistrovalery/accounting/CLAUDE.md', 'bistrovalery/admin/README.md',
+    'bistrovalery/dashboard/README.md', 'bistrovalery/marketing/README.md', 'bistrovalery/operations/CLAUDE.md',
+    'bistrovalery/operations/sops/_sop-template.md', 'bistrovalery/tools/sales-dashboard-review.md',
+    'bistrovalery/tools/sales-dashboard.html', 'bistrovalery/tools/custom-box-tool/PLAN.md',
+    'bistrovalery/tools/custom-box-tool/docs/INSTALL.md', 'bistrovalery/tools/custom-box-tool/docs/OWNER-GUIDE.md',
+    'bistrovalery/tools/custom-box-tool/templates/README.md',
+    'business/CLAUDE.md', 'business/council-sessions/README.md', 'business/pipeline/_template.md',
+    'business/screening-criteria.md', 'business/thesis.md', 'business/valuation/README.md',
+    'decisions/2026-thesis-structure.md', 'decisions/README.md', 'decisions/_template.md',
+    'memory/glossary.md', 'memory/people/_template.md', 'memory/people/nola.md', 'memory/profile.md',
+    'pantheon/CLAUDE.md', 'pantheon/delivery/runbook-template.md', 'pantheon/delivery/str-client-onboarding.md',
+    'pantheon/launch-checklist.md', 'pantheon/offers/ai-enablement.md', 'pantheon/offers/str-automation-package.md',
+    'pantheon/offers/whatsapp-messaging-package.md', 'pantheon/outreach/templates.md', 'pantheon/plan-90-day.md',
+    'pantheon/sales/fit-call-script.md', 'pantheon/sales/pipeline.csv', 'pantheon/sales/proposal-template.md',
+    'pantheon/sales/services-agreement-template.md', 'pantheon/site/index.html',
+    'pantheon/workshop/ai-usage-policy-template.md', 'pantheon/workshop/facilitator-guide.md',
+    'pantheon/workshop/prompt-library-accounting.md',
+    'personal/CLAUDE.md', 'personal/family/README.md', 'personal/home/README.md',
+    'personal/research/cargo-ebike.md',
+  ];
+
+  function mockApi() {
+    const overrides = {};
+    window.__mockOverrides = overrides;
+    let conflictArmed = MOCK_CONFLICT;
+    const hash = s => {
+      let h = 5381;
+      for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+      return 'mock-' + h.toString(16);
+    };
+    async function fileText(path) {
+      if (path in overrides) return overrides[path];
+      const res = await fetch('../' + encodePath(path));
+      if (!res.ok) throw new ApiError(res.status, 'mock fetch failed: ' + path);
+      return res.text();
+    }
+    return {
+      repo: async () => ({ default_branch: 'mock' }),
+      tree: async () => ({
+        tree: await Promise.all(MOCK_PATHS.map(async p => {
+          const t = (p in overrides) ? overrides[p] : null;
+          return { path: p, type: 'blob', sha: t != null ? hash(t) : 'mock-' + p, size: 0 };
+        })),
+      }),
+      contents: async path => {
+        const text = await fileText(path);
+        return { content: b64encode(text), sha: hash(text), path };
+      },
+      put: async (path, body) => {
+        if (conflictArmed) {
+          conflictArmed = false;
+          overrides[path] = '<!-- shifted by mock conflict -->\n' + (await fileText(path));
+          console.warn('[mock] simulated 409 conflict on', path);
+          throw new ApiError(409, 'mock conflict');
+        }
+        const newText = b64decode(body.content);
+        overrides[path] = newText;
+        console.log('[mock PUT]', { path, message: body.message, newText });
+        return { content: { sha: hash(newText), path } };
+      },
+      commits: async qs => {
+        if (qs.includes('path=')) return [{ sha: 'mock', commit: { message: 'mock commit', author: { date: new Date().toISOString() } } }];
+        return [
+          { sha: 'mock1', commit: { message: 'Digest Pantheon Automation business plan into pantheon/', author: { date: new Date(Date.now() - 86400000).toISOString() } } },
+          { sha: 'mock2', commit: { message: 'Box builder: save progress, deep links, toast, dietary badges', author: { date: new Date(Date.now() - 3 * 86400000).toISOString() } } },
+        ];
+      },
+    };
+  }
+
+  let api = null;
+
+  /* ---------- cache ---------- */
+
+  function saveCache() {
+    try {
+      localStorage.setItem(LS.files, JSON.stringify(state.files));
+      localStorage.setItem(LS.meta, JSON.stringify({
+        branch: state.branch, lastSync: state.lastSync, commits: state.commits,
+      }));
+    } catch (e) { /* storage full: live data still works */ }
+  }
+  function loadCache() {
+    try {
+      const files = localStorage.getItem(LS.files);
+      const meta = localStorage.getItem(LS.meta);
+      if (files) state.files = JSON.parse(files);
+      if (meta) {
+        const m = JSON.parse(meta);
+        state.branch = m.branch || null;
+        state.lastSync = m.lastSync || null;
+        state.commits = m.commits || [];
+      }
+    } catch (e) { /* corrupt cache: start clean */ }
+  }
+
+  /* ---------- sync ---------- */
+
+  async function sync() {
+    if (state.syncing) return;
+    state.syncing = true;
+    renderTopbar();
+    try {
+      if (!state.branch) state.branch = (await api.repo()).default_branch;
+      const tree = await api.tree(state.branch);
+      state.treeEntries = tree.tree.filter(e => e.type === 'blob');
+      const known = new Set(state.treeEntries.map(e => e.path));
+      for (const p of Object.keys(state.files)) if (!known.has(p)) delete state.files[p];
+      const eager = state.treeEntries.filter(e => /\.(md|csv)$/i.test(e.path));
+      const toFetch = eager.filter(e => !state.files[e.path] || state.files[e.path].sha !== e.sha);
+      for (const group of chunks(toFetch, 6)) {
+        await Promise.all(group.map(async e => {
+          const c = await api.contents(e.path);
+          state.files[e.path] = { sha: e.sha, text: b64decode(c.content) };
+        }));
+      }
+      try {
+        state.commits = await api.commits('per_page=5&sha=' + encodeURIComponent(state.branch));
+      } catch (e) { /* commits are decorative */ }
+      state.lastSync = Date.now();
+      state.status = 'live';
+      state.statusNote = '';
+      saveCache();
+      recompute();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        state.status = 'error';
+        state.statusNote = 'Token rejected or expired. Update it via Change token in the sidebar.';
+      } else if (e instanceof ApiError && e.status === 0) {
+        state.status = 'cache';
+        state.statusNote = state.lastSync
+          ? 'Offline. Showing cache from ' + new Date(state.lastSync).toLocaleString() + '. Writes disabled.'
+          : 'Offline and no cache yet.';
+      } else {
+        state.status = 'error';
+        state.statusNote = 'GitHub error: ' + e.message;
+      }
+      recompute();
+    }
+    state.syncing = false;
+    renderAll();
+  }
+
+  /* ---------- derived data ---------- */
+
+  function recompute() {
+    const files = state.files;
+    const today = todayIso();
+    const d = {
+      taskBuckets: [], embedded: [], decisions: [], targets: [],
+      csv: null, domains: {}, pantheon: null,
+    };
+    if (files['TASKS.md']) d.taskBuckets = Core.parseTasks(files['TASKS.md'].text);
+    for (const [path, f] of Object.entries(files)) {
+      if (Core.isEmbeddedSource(path)) d.embedded.push(...Core.parseEmbedded(f.text, path));
+      if (/^decisions\/(?!README|_template).*\.md$/.test(path)) {
+        d.decisions.push(Core.parseDecision(f.text, path, today));
+      }
+      if (/^business\/pipeline\/(?!_template).*\.md$/.test(path)) {
+        d.targets.push(Core.parseTarget(f.text, path));
+      }
+    }
+    d.decisions.sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1));
+    if (files['pantheon/sales/pipeline.csv']) d.csv = Core.parsePipelineCsv(files['pantheon/sales/pipeline.csv'].text);
+    for (const dom of ['business', 'bistrovalery', 'pantheon', 'personal', 'decisions', 'memory']) {
+      const doc = files[dom + '/CLAUDE.md'] || files[dom + '/README.md'];
+      if (doc) d.domains[dom] = Core.parseDomainDoc(doc.text);
+    }
+    if (files['pantheon/CLAUDE.md']) d.pantheon = Core.parsePantheonStatus(files['pantheon/CLAUDE.md'].text);
+    state.data = d;
+  }
+
+  function openTaskCount() {
+    if (!state.data) return 0;
+    let n = 0;
+    for (const b of state.data.taskBuckets) n += b.tasks.filter(t => !t.checked).length;
+    return n;
+  }
+  function openEmbeddedCount(prefix) {
+    return state.data.embedded.filter(e => !e.checked && (!prefix || e.path.startsWith(prefix))).length;
+  }
+
+  function attentionFlags() {
+    const flags = [];
+    const today = todayIso();
+    for (const dec of state.data.decisions) {
+      if (dec.overdue) {
+        flags.push({ lvl: 'critical', text: 'Decision review overdue: ' + dec.title + ' (review by ' + dec.reviewBy.iso + ')', view: 'decisions' });
+      } else if (dec.status === 'open' && !dec.reviewBy.iso) {
+        flags.push({ lvl: 'warning', text: 'Open decision with no review date: ' + dec.title, view: 'decisions' });
+      }
+    }
+    if (state.data.csv) {
+      for (const r of state.data.csv.rows) {
+        if (!r.isExample && r.next_action_date && r.next_action_date < today && r.stage !== 'won' && r.stage !== 'lost') {
+          flags.push({ lvl: 'critical', text: 'Pipeline action past due: ' + r.name + ' (' + r.next_action + ', due ' + r.next_action_date + ')', view: 'pipeline' });
+        }
+      }
+    }
+    for (const t of state.data.targets) {
+      if (t.status === 'unclassified') flags.push({ lvl: 'warning', text: 'Target with unrecognised status: ' + t.title, view: 'pipeline' });
+    }
+    const blocked = state.data.taskBuckets.find(b => /^blocked/i.test(b.name));
+    if (blocked && blocked.tasks.some(t => !t.checked)) {
+      const open = blocked.tasks.filter(t => !t.checked).length;
+      flags.push({ lvl: 'info', text: open + ' task' + (open === 1 ? '' : 's') + ' waiting in "' + blocked.name + '"', view: 'tasks' });
+    }
+    return flags;
+  }
+
+  /* ---------- write-back ---------- */
+
+  let writeChain = Promise.resolve();
+  function enqueue(fn) {
+    const run = writeChain.then(fn, fn);
+    writeChain = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  const canWrite = () => state.status === 'live' && !!api;
+
+  /* mutator returns new text, or null to skip the write entirely */
+  function mutateFile(path, mutator, message) {
+    return enqueue(async () => {
+      const attempt = async () => {
+        const c = await api.contents(path);
+        const text = b64decode(c.content);
+        const newText = mutator(text);
+        if (newText === null) return { skipped: true };
+        const res = await api.put(path, {
+          message, content: b64encode(newText), sha: c.sha, branch: state.branch,
+        });
+        const entry = state.treeEntries.find(e => e.path === path);
+        if (entry) entry.sha = res.content.sha;
+        state.files[path] = { sha: res.content.sha, text: newText };
+        saveCache();
+        return { skipped: false };
+      };
+      try {
+        return await attempt();
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 409 || e.status === 422)) return attempt();
+        throw e;
+      }
+    });
+  }
+
+  async function doWrite(path, mutator, message, okMsg) {
+    try {
+      const res = await mutateFile(path, mutator, message);
+      recompute();
+      renderAll();
+      if (!res.skipped && okMsg) toast(okMsg, 'good');
+      return res;
+    } catch (e) {
+      if (e instanceof Core.LocateError) {
+        toast('The file changed underneath the dashboard. Refreshing, please retry.', 'error');
+        sync();
+      } else {
+        toast('Write failed: ' + e.message, 'error');
+        renderAll();
+      }
+      return { failed: true };
+    }
+  }
+
+  function onTick(input) {
+    const { path, first, occ } = input.dataset;
+    const to = input.checked;
+    input.disabled = true;
+    doWrite(
+      path,
+      t => Core.flipCheckbox(t, first, Number(occ), to),
+      'dashboard: ' + (to ? 'tick' : 'untick') + " '" + commitTitle(first) + "'",
+      (to ? 'Ticked: ' : 'Unticked: ') + commitTitle(first)
+    );
+  }
+
+  /* ---------- rendering ---------- */
+
+  const NAV = [
+    ['overview', 'Overview'], ['tasks', 'Tasks'], ['decisions', 'Decisions'],
+    ['pipeline', 'Pipeline'], ['files', 'Files'],
+  ];
+
+  function renderAll() {
+    if (!state.token && !MOCK) { renderSetup(); return; }
+    if (!state.data) recompute();
+    const root = $('#root');
+    root.innerHTML =
+      '<div id="banner"></div>' +
+      '<div class="layout">' +
+        '<nav id="sidebar"></nav>' +
+        '<main id="main"><header id="topbar"></header><div id="view"></div></main>' +
+      '</div>';
+    renderBanner();
+    renderSidebar();
+    renderTopbar();
+    renderView();
+  }
+
+  function renderBanner() {
+    const el = $('#banner');
+    if (!state.statusNote) { el.innerHTML = ''; return; }
+    const cls = state.status === 'error' ? 'error' : 'warn';
+    el.innerHTML = '<div class="banner-inner ' + cls + '">' + esc(state.statusNote) + '</div>';
+  }
+
+  function renderSidebar() {
+    const d = state.data;
+    const counts = {
+      tasks: openTaskCount() + openEmbeddedCount(),
+      decisions: d.decisions.filter(x => x.status === 'open').length,
+      pipeline: d.targets.length + (d.csv ? d.csv.rows.filter(r => !r.isExample).length : 0),
+    };
+    $('#sidebar').innerHTML =
+      '<div class="brand">Life Dashboard<span class="sub">' + esc(OWNER + '/' + REPO) + (MOCK ? ' (mock)' : '') + '</span></div>' +
+      NAV.map(([id, label]) =>
+        '<button class="nav-btn' + (state.view === id ? ' active' : '') + '" data-nav="' + id + '">' +
+        '<span>' + label + '</span>' +
+        (counts[id] ? '<span class="count">' + counts[id] + '</span>' : '') +
+        '</button>').join('') +
+      '<div class="foot">' +
+        '<button data-act="theme">Theme: ' + esc(localStorage.getItem(LS.theme) || 'auto') + '</button>' +
+        (MOCK ? '' : '<button data-act="change-token">Change token</button>') +
+        '<span>Reads and writes only this repo.</span>' +
+      '</div>';
+  }
+
+  function renderTopbar() {
+    const el = $('#topbar');
+    if (!el) return;
+    const titles = { overview: 'Overview', tasks: 'Tasks', decisions: 'Decisions', pipeline: 'Pipeline', files: 'Files' };
+    el.innerHTML =
+      '<h1>' + titles[state.view] + '</h1>' +
+      '<span class="status-dot ' + state.status + '" title="' + esc(state.status) + '"></span>' +
+      '<span class="sync-stamp">' + (state.lastSync ? 'synced ' + new Date(state.lastSync).toLocaleTimeString() : 'not synced') + '</span>' +
+      '<button class="btn" data-act="refresh"' + (state.syncing ? ' disabled' : '') + '>' +
+      (state.syncing ? '<span class="spin"></span> Syncing' : 'Refresh') + '</button>';
+  }
+
+  function renderView() {
+    const el = $('#view');
+    if (!el) return;
+    const d = state.data;
+    if (!Object.keys(state.files).length) {
+      el.innerHTML = '<div class="empty">' + (state.syncing ? 'Loading the repo...' : 'No data yet. Press Refresh.') + '</div>';
+      return;
+    }
+    if (state.view === 'overview') el.innerHTML = viewOverview(d);
+    else if (state.view === 'tasks') el.innerHTML = viewTasks(d);
+    else if (state.view === 'decisions') el.innerHTML = viewDecisions(d);
+    else if (state.view === 'pipeline') el.innerHTML = viewPipeline(d);
+    else if (state.view === 'files') { el.innerHTML = viewFiles(); renderReader(); }
+  }
+
+  /* ---- task row (shared by overview and tasks views) ---- */
+
+  function taskRowHtml(t, buckets) {
+    const w = canWrite() ? '' : ' disabled';
+    const moves = buckets
+      ? '<select class="move" data-move data-first="' + esc(t.firstLineText) + '" data-occ="' + t.occurrenceIndex + '">' +
+        '<option value="">move...</option>' +
+        buckets.filter(b => b.name !== t.bucket).map(b => '<option>' + esc(b.name) + '</option>').join('') +
+        '</select>'
+      : '';
+    return '<div class="task-row' + (t.checked ? ' done' : '') + '">' +
+      '<input type="checkbox" data-md-check data-path="TASKS.md" data-first="' + esc(t.firstLineText) + '" data-occ="' + t.occurrenceIndex + '"' + (t.checked ? ' checked' : '') + w + '>' +
+      '<div class="body"><span class="title">' + esc(t.title) + '</span> ' +
+      '<span class="pill">' + esc(t.domain) + '</span>' +
+      (t.context ? '<div class="ctx">' + esc(t.context) + '</div>' : '') +
+      (t.subBullets.length ? '<ul class="subs">' + t.subBullets.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : '') +
+      '</div>' + (canWrite() ? moves : '') + '</div>';
+  }
+
+  /* ---- Overview ---- */
+
+  function viewOverview(d) {
+    let html = '';
+
+    const flags = attentionFlags();
+    html += '<div class="card"><h2>Needs attention</h2>' +
+      (flags.length
+        ? flags.map(f => '<div class="flag ' + f.lvl + '"><span class="dot"></span><span class="lvl">' + f.lvl + '</span><span>' + esc(f.text) + '</span></div>').join('')
+        : '<div class="empty">Nothing flagged. Clear runway.</div>') +
+      '</div>';
+
+    const active = d.taskBuckets.length ? d.taskBuckets[0] : null;
+    html += '<div class="card"><h2>' + esc(active ? active.name + ' tasks' : 'Tasks') + '</h2>' +
+      (active && active.tasks.length
+        ? active.tasks.map(t => taskRowHtml(t, null)).join('')
+        : '<div class="empty">No active tasks.</div>') +
+      '</div>';
+
+    html += '<div class="grid-2">';
+    for (const dom of ['business', 'bistrovalery', 'pantheon', 'personal']) {
+      const doc = d.domains[dom];
+      const openTasks = d.taskBuckets.reduce((n, b) => n + b.tasks.filter(t => !t.checked && t.domain === dom).length, 0);
+      const openEmb = openEmbeddedCount(dom + '/');
+      const openDec = d.decisions.filter(x => x.status === 'open' && x.domain.toLowerCase().includes(dom)).length;
+      html += '<div class="card"><h3>' + dom + '</h3>' +
+        (doc ? '<div class="secondary small">' + esc(doc.intro.length > 170 ? doc.intro.slice(0, 167) + '...' : doc.intro) + '</div>' : '') +
+        '<div class="small muted" style="margin-top:8px">' +
+        openTasks + ' task' + (openTasks === 1 ? '' : 's') + ' | ' +
+        openEmb + ' checklist item' + (openEmb === 1 ? '' : 's') + ' | ' +
+        openDec + ' open decision' + (openDec === 1 ? '' : 's') + '</div>';
+      if (dom === 'pantheon' && d.pantheon) {
+        html += '<div class="small secondary" style="margin-top:10px"><strong>Status' +
+          (d.pantheon.digestDate ? ' (digested ' + esc(d.pantheon.digestDate) + ')' : '') + ':</strong> ' +
+          esc(d.pantheon.statusText) + '</div>';
+        if (d.pantheon.blockers.length) {
+          html += '<div class="small" style="margin-top:6px"><strong>Blockers:</strong><ol style="margin:4px 0 0;padding-left:18px">' +
+            d.pantheon.blockers.map(b => '<li class="secondary">' + esc(b.lead) + '</li>').join('') + '</ol></div>';
+        }
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+
+    html += '<div class="card"><h2>Pipeline snapshot</h2><div class="tiles">';
+    html += '<div class="tile"><div class="num">' + d.targets.length + '</div><div class="lbl">acquisition targets</div></div>';
+    if (d.csv) {
+      const real = d.csv.rows.filter(r => !r.isExample);
+      const rows = real.length ? real : d.csv.rows;
+      const openRows = rows.filter(r => r.stage !== 'won' && r.stage !== 'lost');
+      const value = openRows.reduce((s, r) => s + r.valueNum, 0);
+      html += '<div class="tile"><div class="num">' + openRows.length + '</div><div class="lbl">pantheon leads' + (real.length ? '' : ' (examples)') + '</div></div>';
+      html += '<div class="tile"><div class="num">$' + value.toLocaleString() + '</div><div class="lbl">open pipeline value</div></div>';
+    }
+    const openDecs = d.decisions.filter(x => x.status === 'open').length;
+    html += '<div class="tile"><div class="num">' + openDecs + '</div><div class="lbl">open decisions</div></div>';
+    html += '</div></div>';
+
+    if (state.commits.length) {
+      html += '<div class="card"><h2>Recent commits</h2>' +
+        state.commits.map(c =>
+          '<div class="task-row"><div class="body"><span class="small">' + esc(c.commit.message.split('\n')[0]) + '</span>' +
+          '<div class="ctx small muted">' + relTime(c.commit.author.date) + '</div></div></div>').join('') +
+        '</div>';
+    }
+
+    html += footnote();
+    return html;
+  }
+
+  /* ---- Tasks ---- */
+
+  function viewTasks(d) {
+    let html = '<div class="tab-bar">' +
+      '<button data-tab="tasksmd" class="' + (state.tasksTab === 'tasksmd' ? 'active' : '') + '">TASKS.md</button>' +
+      '<button data-tab="embedded" class="' + (state.tasksTab === 'embedded' ? 'active' : '') + '">All checklists (' + openEmbeddedCount() + ' open)</button>' +
+      '</div>';
+
+    if (state.tasksTab === 'tasksmd') {
+      for (const b of d.taskBuckets) {
+        html += '<div class="card"><h2>' + esc(b.name) + '</h2>' +
+          (b.tasks.length ? b.tasks.map(t => taskRowHtml(t, d.taskBuckets)).join('') : '<div class="empty">Empty.</div>');
+        if (canWrite()) {
+          html += '<button class="add-task-btn" data-add-to="' + esc(b.name) + '">+ Add task</button>' +
+            '<form class="add-form" data-section="' + esc(b.name) + '" hidden>' +
+            '<input name="title" placeholder="Task title" required>' +
+            '<div class="row"><select name="domain"><option value="general">no domain</option>' +
+            Core.DOMAINS.map(x => '<option>' + x + '</option>').join('') + '</select>' +
+            '<input name="context" placeholder="Context (optional)"></div>' +
+            '<div class="row"><button class="btn primary" type="submit">Add</button>' +
+            '<button class="btn" type="button" data-cancel>Cancel</button></div></form>';
+        }
+        html += '</div>';
+      }
+    } else {
+      const byDomain = {};
+      for (const item of d.embedded) (byDomain[item.domain] = byDomain[item.domain] || []).push(item);
+      const w = canWrite() ? '' : ' disabled';
+      for (const [dom, items] of Object.entries(byDomain)) {
+        const byFile = {};
+        for (const it of items) (byFile[it.path] = byFile[it.path] || []).push(it);
+        html += '<div class="card"><h2>' + esc(dom) + '</h2>';
+        for (const [path, list] of Object.entries(byFile)) {
+          html += '<h3 style="margin-top:10px"><a href="#" class="internal-link" data-path="' + esc(path) + '">' + esc(path) + '</a>' +
+            ' <span class="muted small">(' + list.filter(x => !x.checked).length + ' open)</span></h3>';
+          let lastHeading = null;
+          for (const it of list) {
+            if (it.heading !== lastHeading) {
+              html += '<div class="small muted" style="margin:6px 0 2px">' + esc(it.heading || '') + '</div>';
+              lastHeading = it.heading;
+            }
+            html += '<div class="task-row' + (it.checked ? ' done' : '') + '">' +
+              '<input type="checkbox" data-md-check data-path="' + esc(path) + '" data-first="' + esc(it.firstLineText) + '" data-occ="' + it.occurrenceIndex + '"' + (it.checked ? ' checked' : '') + w + '>' +
+              '<div class="body"><span class="ctx">' + esc(it.text.replace(/\*\*/g, '')) + '</span></div></div>';
+          }
+        }
+        html += '</div>';
+      }
+      if (!Object.keys(byDomain).length) html += '<div class="empty">No embedded checklists found.</div>';
+    }
+    return html + footnote();
+  }
+
+  /* ---- Decisions ---- */
+
+  function viewDecisions(d) {
+    let html = '<div class="card"><h2>Decision journal</h2>';
+    if (!d.decisions.length) {
+      html += '<div class="empty">No decisions logged yet. Start one with /decision in Claude Code.</div>';
+    } else {
+      html += '<div class="table-wrap"><table><thead><tr>' +
+        '<th>Decision</th><th>Domain</th><th>Status</th><th>Date</th><th>Review by</th><th>Days open</th></tr></thead><tbody>';
+      for (const dec of d.decisions) {
+        const statusCell = canWrite()
+          ? '<select data-dec-status data-path="' + esc(dec.path) + '" data-title="' + esc(dec.title) + '">' +
+            Core.DECISION_STATUSES.map(s => '<option' + (s === dec.status ? ' selected' : '') + '>' + s + '</option>').join('') +
+            (dec.status === 'unknown' ? '<option selected>unknown</option>' : '') + '</select>'
+          : '<span class="pill status-' + dec.status + '">' + dec.status + '</span>';
+        html += '<tr>' +
+          '<td><a href="#" class="internal-link" data-path="' + esc(dec.path) + '" title="' + esc(dec.summary) + '">' + esc(dec.title) + '</a></td>' +
+          '<td>' + esc(dec.domain) + '</td>' +
+          '<td>' + statusCell + '</td>' +
+          '<td>' + esc(dec.date.display || '') + '</td>' +
+          '<td>' + (dec.overdue
+            ? '<span style="color:var(--critical)">' + esc(dec.reviewBy.iso) + ' overdue</span>'
+            : esc(dec.reviewBy.display || 'not set')) + '</td>' +
+          '<td>' + (dec.daysOpen != null ? dec.daysOpen : '') + '</td></tr>';
+      }
+      html += '</tbody></table></div>';
+    }
+    html += '<div class="small muted" style="margin-top:10px">Status writes to the decision file and syncs the index in decisions/README.md.</div></div>';
+    return html + footnote();
+  }
+
+  /* ---- Pipeline ---- */
+
+  function viewPipeline(d) {
+    let html = '<div class="card"><h2>Acquisition pipeline (business/pipeline/)</h2>';
+    if (!d.targets.length) {
+      html += '<div class="empty">No targets under evaluation yet. Add one with /target in Claude Code, or copy business/pipeline/_template.md.</div>';
+    } else {
+      const cols = [...Core.TARGET_STATUSES];
+      if (d.targets.some(t => t.status === 'unclassified')) cols.push('unclassified');
+      html += '<div class="board">';
+      for (const col of cols) {
+        const cards = d.targets.filter(t => t.status === col);
+        html += '<div class="col"><h4>' + col + ' (' + cards.length + ')</h4>' +
+          cards.map(t =>
+            '<div class="tcard"><div class="name"><a href="#" class="internal-link" data-path="' + esc(t.path) + '">' + esc(t.title) + '</a></div>' +
+            (t.dateAdded ? '<div class="muted">added ' + esc(t.dateAdded) + '</div>' : '') +
+            (t.nextStep ? '<div class="secondary" style="margin-top:4px">Next: ' + esc(t.nextStep) + '</div>' : '') +
+            (canWrite()
+              ? '<select data-target-status data-path="' + esc(t.path) + '" data-title="' + esc(t.title) + '" style="margin-top:6px;font-size:11px">' +
+                Core.TARGET_STATUSES.map(s => '<option' + (s === t.status ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>'
+              : '') +
+            '</div>').join('') +
+          '</div>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+
+    html += '<div class="card"><h2>Pantheon sales pipeline (pantheon/sales/pipeline.csv)</h2>';
+    if (!d.csv || !d.csv.rows.length) {
+      html += '<div class="empty">No rows in the pipeline yet.</div>';
+    } else {
+      const allExample = d.csv.rows.every(r => r.isExample);
+      if (allExample) html += '<div class="small muted" style="margin-bottom:8px">Only example rows so far. They are placeholders from the sales kit.</div>';
+      html += '<div class="table-wrap"><table><thead><tr><th>Stage</th><th>Name</th><th>Business</th><th>Package</th><th>Value</th><th>Next action</th><th>Due</th><th>Notes</th></tr></thead><tbody>';
+      for (const stage of d.csv.stages) {
+        const rows = d.csv.rows.filter(r => r.stage === stage);
+        if (!rows.length) continue;
+        const total = rows.reduce((s, r) => s + r.valueNum, 0);
+        for (const r of rows) {
+          const stageCell = canWrite()
+            ? '<select data-csv-stage data-row="' + r.__row + '" data-name="' + esc(r.name) + '">' +
+              d.csv.stages.concat(Core.CSV_STAGE_ORDER.filter(s => !d.csv.stages.includes(s)))
+                .filter((v, ix, arr) => arr.indexOf(v) === ix)
+                .map(s => '<option' + (s === r.stage ? ' selected' : '') + '>' + s + '</option>').join('') + '</select>'
+            : '<span class="pill status-' + esc(r.stage) + '">' + esc(r.stage) + '</span>';
+          html += '<tr' + (r.isExample ? ' class="example"' : '') + '>' +
+            '<td>' + stageCell + '</td>' +
+            '<td>' + esc(r.name) + (r.isExample ? ' <span class="pill">example</span>' : '') + '</td>' +
+            '<td>' + esc(r.business || '') + '</td>' +
+            '<td>' + esc(r.package || '') + '</td>' +
+            '<td>$' + r.valueNum.toLocaleString() + '</td>' +
+            '<td>' + esc(r.next_action || '') + '</td>' +
+            '<td>' + esc(r.next_action_date || '') + '</td>' +
+            '<td class="small secondary">' + esc(r.notes || '') + '</td></tr>';
+        }
+        html += '<tr><td></td><td class="muted small">' + esc(stage) + ' total</td><td></td><td></td>' +
+          '<td class="muted small">$' + total.toLocaleString() + '</td><td></td><td></td><td></td></tr>';
+      }
+      html += '</tbody></table></div>';
+    }
+    html += '</div>';
+    return html + footnote();
+  }
+
+  /* ---- Files ---- */
+
+  function fileDescriptions() {
+    const map = {};
+    for (const [dom, doc] of Object.entries(state.data.domains)) {
+      for (const f of doc.files) {
+        map[(dom + '/' + f.relPath).replace(/\/+$/, '')] = f.description;
+      }
+    }
+    return map;
+  }
+
+  function viewFiles() {
+    const descs = fileDescriptions();
+    const dirs = {};
+    for (const e of state.treeEntries) {
+      const parts = e.path.split('/');
+      const top = parts.length > 1 ? parts[0] : '';
+      (dirs[top] = dirs[top] || []).push(e.path);
+    }
+    const deemph = new Set(['.claude', 'memory', 'dashboard']);
+    const order = Object.keys(dirs).sort((a, b) => {
+      if (a === '') return -1;
+      if (b === '') return 1;
+      return (deemph.has(a) - deemph.has(b)) || a.localeCompare(b);
+    });
+    let tree = '';
+    for (const top of order) {
+      const files = dirs[top].sort();
+      if (top === '') {
+        tree += files.map(p => fileLinkHtml(p, p, descs)).join('');
+        continue;
+      }
+      const collapsed = state.treeCollapsed[top] !== false;
+      tree += '<div class="dir' + (deemph.has(top) ? ' deemph' : '') + (collapsed ? ' collapsed' : '') + '" data-dir="' + esc(top) + '">' +
+        '<span class="dir-name">' + (collapsed ? '&#9656;' : '&#9662;') + ' ' + esc(top) + '/' +
+        (descs[top] ? ' <span class="file-desc">' + esc(descs[top]) + '</span>' : '') + '</span>' +
+        '<div class="children">' + files.map(p => fileLinkHtml(p, p.slice(top.length + 1), descs)).join('') + '</div></div>';
+    }
+    return '<div class="files-layout"><div id="file-tree">' + tree + '</div><div id="reader"></div></div>';
+  }
+
+  function fileLinkHtml(path, label, descs) {
+    const desc = descs[path];
+    return '<button class="file-link' + (state.reader.path === path ? ' active' : '') + '" data-open="' + esc(path) + '">' +
+      esc(label) + (desc ? '<span class="file-desc">' + esc(desc) + '</span>' : '') + '</button>';
+  }
+
+  async function openFile(path, pushCurrent) {
+    const isBlob = state.treeEntries.some(e => e.path === path);
+    if (!isBlob && state.treeEntries.some(e => e.path.startsWith(path + '/'))) {
+      state.view = 'files';
+      state.treeCollapsed[path.split('/')[0]] = false;
+      renderAll();
+      return;
+    }
+    if (pushCurrent && state.reader.path && state.reader.path !== path) state.reader.stack.push(state.reader.path);
+    state.reader.path = path;
+    if (state.view !== 'files') { state.view = 'files'; renderAll(); }
+    else { renderView(); }
+    if (!state.files[path] && api) {
+      try {
+        const c = await api.contents(path);
+        state.files[path] = { sha: c.sha, text: b64decode(c.content) };
+        renderReader();
+      } catch (e) {
+        state.files[path] = { sha: null, text: null, error: e.message };
+        renderReader();
+      }
+    }
+    if (api && !state.pathCommits[path]) {
+      api.commits('path=' + encodeURIComponent(path) + '&per_page=1&sha=' + encodeURIComponent(state.branch))
+        .then(cs => {
+          if (cs && cs[0]) {
+            state.pathCommits[path] = cs[0];
+            const meta = $('#reader .reader-meta');
+            if (meta && state.reader.path === path) meta.innerHTML = readerMetaHtml(path);
+          }
+        }).catch(() => {});
+    }
+  }
+
+  function readerMetaHtml(path) {
+    const c = state.pathCommits[path];
+    if (!c) return '&nbsp;';
+    return 'Last commit: ' + esc(c.commit.message.split('\n')[0]) + ' (' + relTime(c.commit.author.date) + ')';
+  }
+
+  function renderReader() {
+    const el = $('#reader');
+    if (!el) return;
+    const path = state.reader.path;
+    if (!path) {
+      el.innerHTML = '<div class="empty">Pick a file from the tree. Domain descriptions come from each folder\'s CLAUDE.md.</div>';
+      return;
+    }
+    const f = state.files[path];
+    let body;
+    if (!f) body = '<div class="empty">Loading ' + esc(path) + '...</div>';
+    else if (f.error) body = '<div class="empty">Could not load: ' + esc(f.error) + '</div>';
+    else if (path.toLowerCase().endsWith('.md')) {
+      body = '<div class="md">' + Core.renderMarkdown(f.text, {
+        path,
+        knownPaths: new Set(state.treeEntries.map(e => e.path)),
+        liveCheckboxes: canWrite() && Core.isEmbeddedSource(path) || path === 'TASKS.md' && canWrite(),
+      }) + '</div>';
+    } else if (path.toLowerCase().endsWith('.csv')) {
+      const { header, records } = Core.parseCsv(f.text);
+      body = '<div class="table-wrap"><table><thead><tr>' + header.map(h => '<th>' + esc(h) + '</th>').join('') +
+        '</tr></thead><tbody>' + records.map(r => '<tr>' + header.map(h => '<td>' + esc(r[h]) + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table></div>';
+    } else {
+      body = '<pre class="raw">' + esc(f.text) + '</pre>';
+    }
+    el.innerHTML =
+      '<div class="reader-head">' +
+      (state.reader.stack.length ? '<button class="btn" data-act="reader-back">&larr; Back</button>' : '') +
+      '<span class="crumb">' + esc(path) + '</span>' +
+      '<a class="btn" href="https://github.com/' + OWNER + '/' + REPO + '/blob/' + esc(state.branch || 'main') + '/' + esc(path) + '" target="_blank" rel="noopener">GitHub</a>' +
+      '</div>' +
+      '<div class="reader-meta">' + readerMetaHtml(path) + '</div>' +
+      body;
+  }
+
+  function footnote() {
+    return '<div class="footnote"><strong>What this page does.</strong> It reads the ' +
+      OWNER + '/' + REPO + ' repo live through the GitHub API with your token, straight from the browser. ' +
+      'Writes are single-file commits: ticking checkboxes, adding or moving tasks in TASKS.md, and changing status fields in decisions, pipeline targets, and pipeline.csv. ' +
+      'Every commit message starts with "dashboard:". Nothing else is written, and no data leaves your browser except calls to api.github.com.</div>';
+  }
+
+  /* ---- setup screen ---- */
+
+  function renderSetup(err) {
+    $('#root').innerHTML =
+      '<div class="dash-root"><div class="setup-wrap"><div class="setup-card">' +
+      '<h1>Life Dashboard</h1>' +
+      '<p class="secondary small">One place for everything in ' + esc(OWNER + '/' + REPO) + ': tasks, decisions, pipelines, and files. It needs a GitHub token to read and update the repo.</p>' +
+      '<ol>' +
+      '<li>GitHub &gt; Settings &gt; Developer settings &gt; Personal access tokens &gt; Fine-grained tokens &gt; Generate new token</li>' +
+      '<li>Repository access: Only select repositories, pick <strong>' + esc(REPO) + '</strong></li>' +
+      '<li>Permissions: <strong>Contents, Read and write</strong> (Metadata comes along automatically)</li>' +
+      '<li>Generate, copy, and paste it below</li>' +
+      '</ol>' +
+      '<input type="password" id="token-input" placeholder="github_pat_...">' +
+      '<div class="setup-err">' + esc(err || '') + '</div>' +
+      '<button class="btn primary" id="token-save">Connect</button>' +
+      '<p class="small muted" style="margin-top:14px">The token stays in this browser\'s localStorage and is only ever sent to api.github.com. If this machine is ever lost, revoke the token on GitHub.</p>' +
+      '</div></div></div>';
+    $('#token-save').addEventListener('click', saveToken);
+    $('#token-input').addEventListener('keydown', e => { if (e.key === 'Enter') saveToken(); });
+  }
+
+  async function saveToken() {
+    const t = $('#token-input').value.trim();
+    if (!t) return;
+    const probe = realApi(t);
+    $('#token-save').innerHTML = '<span class="spin"></span>';
+    try {
+      const r = await probe.repo();
+      state.token = t;
+      state.branch = r.default_branch;
+      localStorage.setItem(LS.token, t);
+      api = probe;
+      renderAll();
+      sync();
+    } catch (e) {
+      renderSetup(e.status === 401
+        ? 'GitHub rejected that token. Check it was copied fully and has not expired.'
+        : e.status === 404
+          ? 'The token cannot see ' + OWNER + '/' + REPO + '. Check Repository access and the Contents permission.'
+          : 'Could not reach GitHub: ' + e.message);
+    }
+  }
+
+  /* ---------- events ---------- */
+
+  document.addEventListener('click', e => {
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { state.view = nav.dataset.nav; renderAll(); return; }
+
+    const tab = e.target.closest('[data-tab]');
+    if (tab) { state.tasksTab = tab.dataset.tab; renderView(); return; }
+
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const a = act.dataset.act;
+      if (a === 'refresh') sync();
+      else if (a === 'change-token') { localStorage.removeItem(LS.token); state.token = null; api = null; renderAll(); }
+      else if (a === 'theme') {
+        const cur = localStorage.getItem(LS.theme) || 'auto';
+        const next = cur === 'auto' ? 'dark' : cur === 'dark' ? 'light' : 'auto';
+        localStorage.setItem(LS.theme, next);
+        applyTheme();
+        renderSidebar();
+      } else if (a === 'reader-back') {
+        const prev = state.reader.stack.pop();
+        if (prev) { state.reader.path = prev; renderView(); }
+      }
+      return;
+    }
+
+    const link = e.target.closest('.internal-link');
+    if (link) { e.preventDefault(); openFile(link.dataset.path, true); return; }
+
+    const open = e.target.closest('[data-open]');
+    if (open) { openFile(open.dataset.open, true); return; }
+
+    const dirName = e.target.closest('#file-tree .dir > .dir-name');
+    if (dirName) {
+      const dir = dirName.parentElement.dataset.dir;
+      state.treeCollapsed[dir] = !dirName.parentElement.classList.contains('collapsed');
+      renderView();
+      return;
+    }
+
+    const addBtn = e.target.closest('[data-add-to]');
+    if (addBtn) {
+      const form = addBtn.nextElementSibling;
+      addBtn.hidden = true;
+      form.hidden = false;
+      form.querySelector('input').focus();
+      return;
+    }
+    const cancel = e.target.closest('[data-cancel]');
+    if (cancel) {
+      const form = cancel.closest('form');
+      form.hidden = true;
+      form.previousElementSibling.hidden = false;
+      return;
+    }
+  });
+
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.matches('[data-md-check]')) { onTick(t); return; }
+
+    if (t.matches('[data-move]') && t.value) {
+      const target = t.value;
+      t.disabled = true;
+      doWrite('TASKS.md',
+        txt => Core.moveTask(txt, t.dataset.first, Number(t.dataset.occ), target),
+        "dashboard: move '" + commitTitle(t.dataset.first) + "' to " + target,
+        'Moved to ' + target);
+      return;
+    }
+
+    if (t.matches('[data-dec-status]')) {
+      const { path, title } = t.dataset;
+      const status = t.value;
+      t.disabled = true;
+      doWrite(path,
+        txt => Core.setBoldKey(txt, 'Status', status),
+        "dashboard: decision '" + commitTitle(title) + "' status to " + status,
+        'Decision status: ' + status
+      ).then(res => {
+        if (res.failed || res.skipped) return;
+        return doWrite('decisions/README.md',
+          txt => Core.setIndexRowStatus(txt, title, status),
+          "dashboard: index status for '" + commitTitle(title) + "' to " + status,
+          null
+        ).then(r2 => {
+          if (r2 && r2.skipped) toast('No matching row in the decisions index, skipped the index sync.', 'info');
+        });
+      });
+      return;
+    }
+
+    if (t.matches('[data-target-status]')) {
+      const { path, title } = t.dataset;
+      const status = t.value;
+      t.disabled = true;
+      doWrite(path,
+        txt => Core.setBoldKey(txt, 'Status', status),
+        "dashboard: target '" + commitTitle(title) + "' status to " + status,
+        'Target status: ' + status);
+      return;
+    }
+
+    if (t.matches('[data-csv-stage]')) {
+      const row = Number(t.dataset.row);
+      const name = t.dataset.name;
+      const stage = t.value;
+      t.disabled = true;
+      doWrite('pantheon/sales/pipeline.csv',
+        txt => Core.setCsvField(txt, row, name, 'stage', stage),
+        "dashboard: pipeline '" + commitTitle(name) + "' stage to " + stage,
+        'Stage: ' + stage);
+      return;
+    }
+  });
+
+  document.addEventListener('submit', e => {
+    const form = e.target.closest('.add-form');
+    if (!form) return;
+    e.preventDefault();
+    const title = form.title.value.trim();
+    if (!title) return;
+    const line = Core.composeTaskLine(title, form.domain.value, form.context.value);
+    const section = form.dataset.section;
+    doWrite('TASKS.md',
+      txt => Core.addTask(txt, section, line),
+      "dashboard: add task '" + commitTitle(title) + "' to " + section,
+      'Added to ' + section);
+  });
+
+  /* ---------- theme ---------- */
+
+  function applyTheme() {
+    const t = localStorage.getItem(LS.theme) || 'auto';
+    if (t === 'auto') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
+  }
+
+  /* ---------- boot ---------- */
+
+  applyTheme();
+  loadCache();
+  state.token = localStorage.getItem(LS.token);
+  if (MOCK) {
+    api = mockApi();
+    state.branch = null;
+    state.files = {};
+    renderAll();
+    sync();
+  } else if (state.token) {
+    api = realApi(state.token);
+    recompute();
+    renderAll();
+    sync();
+  } else {
+    renderSetup();
+  }
+})();
+</script>
+</body>
+</html>
