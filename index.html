@@ -1402,6 +1402,7 @@ if (typeof window !== 'undefined') window.Core = Core;
         (counts[id] ? '<span class="count">' + counts[id] + '</span>' : '') +
         '</button>').join('') +
       '<div class="foot">' +
+        '<a class="nav-btn" href="https://claude.ai/code/artifact/5a25712e-2004-4633-bc24-2cd84d071c95" target="_blank" rel="noopener"><span>📊 Sales Dashboard</span></a>' +
         '<button data-act="theme">Theme: ' + esc(localStorage.getItem(LS.theme) || 'auto') + '</button>' +
         (MOCK ? '' : '<button data-act="change-token">Change token</button>') +
         '<span>Reads and writes only this repo.</span>' +
